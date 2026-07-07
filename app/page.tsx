@@ -1,9 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import DoodleShower from './DoodleShower';
 
 type Theme = 'dark' | 'light' | 'terminal';
+
+type Me = { configured: boolean; login: string | null };
 
 const EXAMPLES = ['torvalds', 'gaearon', 'sindresorhus'];
 
@@ -13,6 +15,14 @@ export default function Home() {
   const [theme, setTheme] = useState<Theme>('dark');
   const [copied, setCopied] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [me, setMe] = useState<Me>({ configured: false, login: null });
+
+  useEffect(() => {
+    fetch('/api/me', { credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((data: Me) => setMe(data))
+      .catch(() => setMe({ configured: false, login: null }));
+  }, []);
 
   const activeUser = submitted.trim().replace(/^@/, '');
 
@@ -102,6 +112,37 @@ export default function Home() {
           </button>
         ))}
       </div>
+
+      {me.login ? (
+        <div className="private-panel">
+          <div className="private-head">
+            <span>
+              🔒 Signed in as <strong>@{me.login}</strong> — this card includes
+              your <strong>private</strong> commits
+            </span>
+            <a className="chip" href="/api/auth/logout">
+              Sign out
+            </a>
+          </div>
+          <div className="preview">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/api/mine?theme=${theme}&_=${burst}`}
+              alt="Your private commit shame"
+            />
+          </div>
+          <p className="private-note">
+            Personal &amp; private — not cached, not embeddable. (The public
+            embed below only ever sees public commits.)
+          </p>
+        </div>
+      ) : me.configured ? (
+        <div className="private-panel">
+          <a className="btn" href="/api/auth/login">
+            Sign in with GitHub to include private commits
+          </a>
+        </div>
+      ) : null}
 
       {activeUser ? (
         <>

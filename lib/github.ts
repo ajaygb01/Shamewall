@@ -31,35 +31,52 @@ type GithubEvent = {
   payload?: { commits?: PushEventCommit[] };
 };
 
-function authHeaders(): HeadersInit {
+export type PullOptions = {
+  /** A user OAuth token; when combined with `includePrivate` pulls private events too. */
+  token?: string;
+  /** Hit the authenticated events endpoint (includes private repos). */
+  includePrivate?: boolean;
+};
+
+function authHeaders(token?: string): HeadersInit {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     // GitHub requires a User-Agent on every request.
     'User-Agent': 'shamewall (+https://github.com)',
   };
-  const token = process.env.GITHUB_TOKEN;
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const bearer = token ?? process.env.GITHUB_TOKEN;
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
   return headers;
 }
 
 /**
- * Pull all public push commits for a user. Never throws for the "expected"
- * cases (404 / rate limit) — returns `found` so callers render an image either
- * way. Only genuinely unexpected failures bubble up.
+ * Pull push commits for a user. By default reads only *public* activity. Pass
+ * `{ token, includePrivate: true }` (an authenticated user's own token) to
+ * include private-repo pushes via the authenticated events endpoint.
+ *
+ * Never throws for the "expected" cases (404 / rate limit) — returns `found`
+ * so callers render an image either way.
  */
-export async function pullCommits(username: string): Promise<GithubPull> {
+export async function pullCommits(
+  username: string,
+  opts: PullOptions = {},
+): Promise<GithubPull> {
   const clean = username.trim().replace(/^@/, '');
   const commits: RawCommit[] = [];
   let found = true;
 
+  // Authenticated `/events` includes private events when you are that user;
+  // `/events/public` is anonymous, public-only.
+  const segment = opts.includePrivate && opts.token ? 'events' : 'events/public';
+
   for (let page = 1; page <= MAX_PAGES; page++) {
     const url = `${API}/users/${encodeURIComponent(
       clean,
-    )}/events/public?per_page=${PER_PAGE}&page=${page}`;
+    )}/${segment}?per_page=${PER_PAGE}&page=${page}`;
 
     const res = await fetch(url, {
-      headers: authHeaders(),
+      headers: authHeaders(opts.token),
       // We do our own LRU caching upstream; don't let fetch cache stale data.
       cache: 'no-store',
     });

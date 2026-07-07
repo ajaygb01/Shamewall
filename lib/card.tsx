@@ -92,7 +92,7 @@ export type RenderedCard = {
 
 export function buildCard(
   report: ShameReport,
-  opts: { theme: Theme; nsfw: boolean; title?: string },
+  opts: { theme: Theme; nsfw: boolean; title?: string; private?: boolean },
 ): RenderedCard {
   const p = THEMES[opts.theme] ?? THEMES.dark;
   const rows = report.top;
@@ -158,6 +158,7 @@ export function buildCard(
                 display: 'flex',
                 flex: 1,
                 minWidth: 0,
+                marginRight: 14,
                 overflow: 'hidden',
                 color: p.text,
                 fontSize: 14,
@@ -172,6 +173,7 @@ export function buildCard(
                   display: 'flex',
                   flexDirection: 'row',
                   alignItems: 'center',
+                  flexShrink: 0,
                   color: p.accent,
                   fontSize: 12,
                 }}
@@ -242,6 +244,9 @@ export function buildCard(
         }}
       >
         <div style={{ display: 'flex', color: p.index, fontWeight: 700 }}>@{report.username}</div>
+        {opts.private ? (
+          <div style={{ display: 'flex', marginLeft: 8, fontSize: 12 }}>🔒</div>
+        ) : null}
         <div style={{ display: 'flex', color: p.muted, marginLeft: 8 }}>· {report.persona}</div>
       </div>
 

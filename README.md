@@ -67,6 +67,24 @@ they're expandable forever — that's the content moat. A sample of the rules:
 Aggregate header stats (grade, persona, % shameful) are computed over **all**
 pulled commits, not just the top N.
 
+## Private commits (optional)
+
+The public embeddable card is anonymous and **public-only** — GitHub proxies
+every README image through its anonymous Camo cache, so a public image URL must
+never carry private data. To let a user include their **private** commits, the
+app supports **GitHub OAuth sign-in**:
+
+- `GET /api/auth/login` → GitHub authorize (scope `repo read:user`, read-only intent)
+- `GET /api/auth/callback` → exchanges the code, stores an AES-256-GCM–encrypted
+  session cookie (httpOnly, 7-day)
+- `GET /api/mine` → renders the signed-in user's card **including private
+  pushes**, served `Cache-Control: private, no-store` + `X-Robots-Tag: noindex`,
+  never written to the shared cache, marked with a 🔒 and **not embeddable**
+
+The feature is fully inert unless `GITHUB_OAUTH_CLIENT_ID`,
+`GITHUB_OAUTH_CLIENT_SECRET`, and `SESSION_SECRET` are set (see
+`.env.example`) — the public card works without any of it.
+
 ## Local development
 
 ```bash

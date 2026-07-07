@@ -11,13 +11,19 @@ export type RenderOptions = {
   theme: Theme;
   nsfw: boolean;
   title?: string;
+  private?: boolean;
 };
 
 export async function renderSvg(
   report: ShameReport,
   opts: RenderOptions,
 ): Promise<string> {
-  const { element, width, height } = buildCard(report, opts);
+  const { element, width, height } = buildCard(report, {
+    theme: opts.theme,
+    nsfw: opts.nsfw,
+    title: opts.title,
+    private: opts.private,
+  });
   return satori(element, {
     width,
     height,
