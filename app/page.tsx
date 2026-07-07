@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import DoodleShower from './DoodleShower';
 
 type Theme = 'dark' | 'light' | 'terminal';
 
@@ -11,6 +12,7 @@ export default function Home() {
   const [submitted, setSubmitted] = useState('');
   const [theme, setTheme] = useState<Theme>('dark');
   const [copied, setCopied] = useState(false);
+  const [burst, setBurst] = useState(0);
 
   const activeUser = submitted.trim().replace(/^@/, '');
 
@@ -36,12 +38,14 @@ export default function Home() {
     e?.preventDefault();
     setSubmitted(username);
     setCopied(false);
+    setBurst((b) => b + 1);
   }
 
   function tryExample(name: string) {
     setUsername(name);
     setSubmitted(name);
     setCopied(false);
+    setBurst((b) => b + 1);
   }
 
   async function copySnippet() {
@@ -56,7 +60,9 @@ export default function Home() {
   }
 
   return (
-    <main className="wrap">
+    <>
+      <DoodleShower burst={burst} />
+      <main className="wrap">
       <div className="hero">
         <h1>
           <span className="flame">🔥</span> ShameWall
@@ -166,6 +172,7 @@ export default function Home() {
         <br />
         Cards cache for ~4 hours. Built with Next.js + satori.
       </div>
-    </main>
+      </main>
+    </>
   );
 }

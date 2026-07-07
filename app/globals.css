@@ -42,6 +42,57 @@ a:hover {
   max-width: 860px;
   margin: 0 auto;
   padding: 56px 20px 80px;
+  position: relative;
+  z-index: 1;
+}
+
+/* --- Shameful doodle shower ------------------------------------------------ */
+.doodle-shower {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.doodle {
+  position: absolute;
+  top: -8vh;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: doodle-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  user-select: none;
+}
+
+.doodle-word {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+@keyframes doodle-fall {
+  0% {
+    transform: translateY(-8vh) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--op, 0.2);
+  }
+  92% {
+    opacity: var(--op, 0.2);
+  }
+  100% {
+    transform: translateY(112vh) translateX(var(--drift, 0)) rotate(var(--rot, 45deg));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doodle-shower {
+    display: none;
+  }
 }
 
 .hero {
