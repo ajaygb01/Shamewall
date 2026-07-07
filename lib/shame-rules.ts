@@ -1,0 +1,265 @@
+/**
+ * The Shame Scorer configuration — this is the whole product.
+ *
+ * Deterministic, no AI. Each commit message runs through every rule; points
+ * accumulate; the card sorts descending and takes the top N. Each firing rule
+ * also contributes a verdict tag (+ emoji) so the card can label *why* a commit
+ * is shameful.
+ *
+ * All the blocklists and rules live here on purpose — this is the content moat.
+ * Expand it forever.
+ */
+
+export type CommitMeta = {
+  repo: string;
+  sha: string;
+  createdAt: Date;
+  /** How many times this exact (normalized) message appears in the pulled history. */
+  duplicateCount: number;
+};
+
+export type Rule = {
+  id: string;
+  tag: string;
+  emoji: string;
+  test: (message: string, meta: CommitMeta) => boolean;
+  /** Fixed points, or a function for rules that scale (e.g. "the trilogy"). */
+  points: number | ((message: string, meta: CommitMeta) => number);
+};
+
+// ---------------------------------------------------------------------------
+// Blocklists — expand these freely.
+// ---------------------------------------------------------------------------
+
+/** Exact-match (case-insensitive) lazy classics. */
+export const LAZY_CLASSICS = new Set([
+  'fix',
+  'fixes',
+  'fixed',
+  'update',
+  'updates',
+  'updated',
+  'changes',
+  'change',
+  'stuff',
+  'things',
+  'test',
+  'tests',
+  'testing',
+  'wip',
+  'misc',
+  'final',
+  'done',
+  'oops',
+  'revert',
+  'asdf',
+  'foo',
+  'bar',
+  'temp',
+  'tmp',
+  'cleanup',
+  'minor',
+  'quick fix',
+  'small fix',
+  'commit',
+  '.',
+]);
+
+/** Substrings that betray panic / desperation / prayer. */
+export const PANIC_WORDS = [
+  'please',
+  'work',
+  'why',
+  'pray',
+  'god',
+  'help',
+  'ugh',
+  'finally',
+  'plz',
+  'pls',
+  'dammit',
+  'damn',
+  'crap',
+  'seriously',
+  'hopefully',
+  'i give up',
+  'no idea',
+  'idk',
+];
+
+/**
+ * A small profanity list. Bleeped on the card by default; raw only with `nsfw=1`.
+ * Kept intentionally modest — matched as whole words / substrings, lowercased.
+ */
+export const PROFANITY = [
+  'fuck',
+  'fucking',
+  'shit',
+  'shitty',
+  'crap',
+  'ass',
+  'damn',
+  'bastard',
+  'bitch',
+  'wtf',
+  'ffs',
+  'bullshit',
+  'piss',
+  'hell',
+];
+
+// ---------------------------------------------------------------------------
+// Small text helpers.
+// ---------------------------------------------------------------------------
+
+const EMOJI_ONLY_RE =
+  /^[\s‍️\u{1f000}-\u{1ffff}\u{2600}-\u{27bf}\u{2190}-\u{21ff}\u{2b00}-\u{2bff}\u{fe00}-\u{fe0f}\u{1f1e6}-\u{1f1ff}]+$/u;
+const HAS_EMOJI_RE =
+  /[\u{1f000}-\u{1ffff}\u{2600}-\u{27bf}\u{2b00}-\u{2bff}]/u;
+const HAS_LETTER_RE = /\p{L}/u;
+const PUNCTUATION_RE = /[.,!?;:()[\]{}<>"'`~@#$%^&*_+=|\\/-]/;
+
+function normalize(message: string): string {
+  return message.trim();
+}
+
+function hasProfanity(lower: string): boolean {
+  return PROFANITY.some((word) => {
+    // whole-word-ish match to avoid "class" -> "ass"
+    const re = new RegExp(`(^|[^a-z])${word}([^a-z]|$)`, 'i');
+    return re.test(lower);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The rules. Order does not matter for scoring, but keeping high-signal rules
+// near the top helps when reading firing output during tuning.
+// ---------------------------------------------------------------------------
+
+export const RULES: Rule[] = [
+  {
+    id: 'bare-minimum',
+    tag: 'Bare minimum',
+    emoji: '🤏',
+    points: 50,
+    test: (m) => normalize(m).length > 0 && normalize(m).length <= 3,
+  },
+  {
+    id: 'lazy-classic',
+    tag: 'Peak laziness',
+    emoji: '💀',
+    points: 40,
+    test: (m) => LAZY_CLASSICS.has(normalize(m).toLowerCase()),
+  },
+  {
+    id: 'profanity',
+    tag: 'Unhinged',
+    emoji: '🤬',
+    points: 45,
+    test: (m) => hasProfanity(normalize(m).toLowerCase()),
+  },
+  {
+    id: 'visible-panic',
+    tag: 'Visible desperation',
+    emoji: '🙏',
+    points: 35,
+    test: (m) => {
+      const lower = normalize(m).toLowerCase();
+      return PANIC_WORDS.some((w) => lower.includes(w));
+    },
+  },
+  {
+    id: 'screaming',
+    tag: 'Screaming into the void',
+    emoji: '📢',
+    points: 30,
+    test: (m) => {
+      const n = normalize(m);
+      return (
+        n.length > 3 &&
+        HAS_LETTER_RE.test(n) &&
+        n === n.toUpperCase() &&
+        n !== n.toLowerCase()
+      );
+    },
+  },
+  {
+    id: 'emoji-only',
+    tag: 'Words are hard',
+    emoji: '🫠',
+    points: 30,
+    test: (m) => {
+      const n = normalize(m);
+      return n.length > 0 && HAS_EMOJI_RE.test(n) && EMOJI_ONLY_RE.test(n);
+    },
+  },
+  {
+    id: 'the-trilogy',
+    tag: 'The saga continues',
+    emoji: '🔁',
+    points: (_m, meta) => (meta.duplicateCount >= 2 ? 25 * (meta.duplicateCount - 1) : 0),
+    test: (_m, meta) => meta.duplicateCount >= 2,
+  },
+  {
+    id: 'over-explainer',
+    tag: 'Wrote an essay',
+    emoji: '📜',
+    points: 20,
+    test: (m) => normalize(m).length > 200,
+  },
+  {
+    id: 'trailing-drama',
+    tag: 'Dramatic',
+    emoji: '😤',
+    points: 15,
+    test: (m) => /(\.\.\.|!!!|\?\?)\s*$/.test(normalize(m)),
+  },
+  {
+    id: 'time-crime',
+    tag: 'Chaos hours',
+    emoji: '🌙',
+    points: 15,
+    test: (_m, meta) => {
+      const d = meta.createdAt;
+      if (Number.isNaN(d.getTime())) return false;
+      const hour = d.getUTCHours();
+      const day = d.getUTCDay(); // 0 Sun ... 5 Fri
+      const lateNight = hour >= 0 && hour < 4;
+      const fridayEvening = day === 5 && hour >= 17;
+      return lateNight || fridayEvening;
+    },
+  },
+  {
+    id: 'no-effort-casing',
+    tag: "Couldn't be bothered",
+    emoji: '😐',
+    points: 10,
+    test: (m) => {
+      const n = normalize(m);
+      if (!HAS_LETTER_RE.test(n)) return false;
+      if (n !== n.toLowerCase()) return false;
+      if (PUNCTUATION_RE.test(n)) return false;
+      return n.split(/\s+/).filter(Boolean).length > 3;
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Persona mapping — the most-fired verdict tag becomes a one-line subtitle.
+// ---------------------------------------------------------------------------
+
+export const PERSONA_BY_TAG: Record<string, string> = {
+  'Peak laziness': "Chronic 'fix'-er",
+  'Visible desperation': 'Runs on panic and prayer',
+  'Chaos hours': 'Should be asleep',
+  'Wrote an essay': 'The over-explainer',
+  'Screaming into the void': 'Types in all caps, lives in all caps',
+  Unhinged: 'Needs a swear jar',
+  'Words are hard': 'Keyboard-smash enthusiast',
+  Dramatic: 'Everything is a season finale',
+  'Bare minimum': 'Master of the one-word commit',
+  'The saga continues': 'Trapped in a fix loop',
+  "Couldn't be bothered": 'lowercase lifestyle',
+};
+
+export const CLEAN_PERSONA = 'Suspiciously clean. Force-pushing your sins?';
