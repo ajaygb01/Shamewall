@@ -10,6 +10,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "lru-cache": "^11.0.2",
     "next": "^15.1.6",
     "react": "^19.0.0",
